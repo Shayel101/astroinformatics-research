@@ -21,43 +21,49 @@ const fieldIcons = {
 };
 function fieldIcon(key) { return `<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${fieldIcons[key]}</svg>`; }
 
-function formatLead(text) {
-  const match = text.match(/^([^:]{2,56}:)(\s*)([\s\S]*)$/);
-  if (!match || /https?:\/\//i.test(match[1])) return escapeHtml(text);
-  return `<strong>${escapeHtml(match[1])}</strong>${match[2] ? ' ' : ''}${escapeHtml(match[3])}`;
+function formatText(text) {
+  // Only recognized scientific symbols receive subscripts. Keep catalogue keys intact.
+  return escapeHtml(text)
+    .replace(/Tₑff/g, 'T<sub>eff</sub>')
+    .replace(/fₘₐₓ/g, 'f<sub>max</sub>')
+    .replace(/ν_?max/g, 'ν<sub>max</sub>')
+    .replace(/([A-Za-zρṀ])_(Jup|Ks|UV|RP|acc|var|htg|em|[VXpbcTKv])\b/g, '$1<sub>$2</sub>');
 }
 
-function formattedField(value) {
-  if (!value) return '<p class="empty">Not recorded in the tracker</p>';
-  const lines = value.split(/\n/).map(line => line.trim());
-  const groups = [];
-  let current = [];
-  for (const raw of lines) {
-    if (!raw) { if (current.length) groups.push(current); current = []; continue; }
-    const explicit = /^[-•]\s+/.test(raw);
-    const text = raw.replace(/^[-•]\s+/, '');
-    const previous = current[current.length - 1];
-    // Join a line wrap inside a sentence; keep separate findings as separate items.
-    if (previous && !explicit && !/[.!?:;)]$/.test(previous.text) && /^[a-z(]/.test(text)) previous.text += ` ${text}`;
-    else current.push({text, explicit});
+function formatLead(text) {
+  const label = text.match(/^([^:!?]{2,55}:)\s+(.+)$/);
+  if (!label || /\.\s/.test(label[1]) || (label[1].includes('(') && !label[1].includes(')'))) {
+    return formatText(text);
   }
-  if (current.length) groups.push(current);
-  return groups.map(group => {
-    const items = group.filter(item => item.text);
-    if (items.length === 1 && !items[0].explicit) return `<p>${formatLead(items[0].text)}</p>`;
-    if (items.length === 2 && !items.some(item => item.explicit) && items[0].text.length > 250 && items[1].text.startsWith('(')) {
-      return items.map(item => `<p>${formatLead(item.text)}</p>`).join('');
+  return `<strong>${formatText(label[1])}</strong> ${formatText(label[2])}`;
+}
+
+function formattedField(value, key) {
+  if (!value.trim()) return '<p class="empty">Not recorded in the tracker</p>';
+
+  // Blank lines separate paragraphs. One line per independent finding within a list.
+  return value.trim().split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n').map(line => line.trim().replace(/^(?:[-•–*]|\d+[.)]|\(\d+\))\s+/, ''));
+    if (key === 'furtherResearch') {
+      return `<p>${formatText(lines.join(' '))}</p>`;
+    }
+    if (lines.length === 1) {
+      return `<p>${formatLead(lines.join(' '))}</p>`;
     }
     let html = '';
-    let list = [];
-    const flush = () => { if (list.length) { html += `<ul class="field-list">${list.map(item => `<li>${formatLead(item.text)}</li>`).join('')}</ul>`; list = []; } };
-    for (const item of items) {
-      if (/^[^.!?]{2,60}:$/.test(item.text) && !item.explicit) {
-        flush(); html += `<p class="field-subhead"><strong>${escapeHtml(item.text)}</strong></p>`;
-      } else list.push(item);
+    let inList = false;
+    for (const line of lines) {
+      if (line.endsWith(':')) {
+        if (inList) html += '</ul>';
+        inList = false;
+        html += `<p class="field-subhead"><strong>${formatText(line)}</strong></p>`;
+      } else {
+        if (!inList) html += '<ul class="field-list">';
+        inList = true;
+        html += `<li>${formatLead(line)}</li>`;
+      }
     }
-    flush();
-    return html;
+    return inList ? html + '</ul>' : html;
   }).join('');
 }
 
@@ -67,22 +73,23 @@ function card(paper) {
   const link = paper.link ? `<a class="paper-link" href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(paper.link)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9"/><path d="M18 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : '<span class="paper-link">No link recorded</span>';
   return `<article class="article" id="paper-${paper.no}">
     <div class="article-head"><div class="paper-number">${String(paper.no).padStart(2,'0')}</div><div><h3>${escapeHtml(paper.title)}</h3>${link}<div class="tags">${tags}</div></div></div>
-    <div class="article-fields">${fields.map(([label,key,wide]) => `<section class="field ${wide}"><div class="field-label">${fieldIcon(key)}<span>${label}</span></div><div class="field-content">${formattedField(paper[key])}</div></section>`).join('')}</div>
+    <div class="article-fields">${fields.map(([label,key,wide]) => `<section class="field ${wide}"><div class="field-label">${fieldIcon(key)}<span>${label}</span></div><div class="field-content">${formattedField(paper[key], key)}</div></section>`).join('')}</div>
   </article>`;
 }
 
-function getVisible() {
-  const q = state.query.trim().toLocaleLowerCase();
-  let found = state.papers.filter(p => (state.filter === 'All topics' || p.categories.includes(state.filter)) && (!q || [p.title,p.researchQuestions,p.targets,p.data,p.method,p.experimentalResults,p.limitations,p.furtherResearch].some(v => v.toLocaleLowerCase().includes(q))));
+function searchable(text) {
+  return text.normalize('NFKC').toLocaleLowerCase().replaceAll('_', '');
+}
+
+function getVisible(matching) {
+  const found = matching.filter(p => state.filter === 'All topics' || p.categories.includes(state.filter));
   if (state.sort === 'title') found.sort((a,b) => a.title.localeCompare(b.title));
   else if (state.sort === 'title-desc') found.sort((a,b) => b.title.localeCompare(a.title));
   else found.sort((a,b) => a.no-b.no);
   return found;
 }
 
-function updateCategoryCounts() {
-  const q = state.query.trim().toLocaleLowerCase();
-  const matching = state.papers.filter(p => !q || [p.title,p.researchQuestions,p.targets,p.data,p.method,p.experimentalResults,p.limitations,p.furtherResearch].some(v => v.toLocaleLowerCase().includes(q)));
+function updateCategoryCounts(matching) {
   document.querySelectorAll('#filter-menu button[data-filter]').forEach(button => {
     const category = button.dataset.filter;
     const count = category === 'All topics' ? matching.length : matching.filter(p => p.categories.includes(category)).length;
@@ -92,14 +99,17 @@ function updateCategoryCounts() {
 }
 
 function render() {
-  const found = getVisible();
+  const query = searchable(state.query.trim());
+  const matching = state.papers.filter(p => !query || searchable(p.title).includes(query)
+    || fields.some(([, key]) => searchable(p[key]).includes(query)));
+  const found = getVisible(matching);
   const totalPages = Math.max(1,Math.ceil(found.length/state.perPage));
   state.page = Math.min(state.page,totalPages);
   const start = (state.page-1)*state.perPage;
   $('#articles').innerHTML = found.length ? found.slice(start,start+state.perPage).map(card).join('') : '<div class="empty-results">No articles match this search. Try another term or category.</div>';
   $('#result-count').textContent = `${found.length} of ${state.papers.length} articles`;
   $('#active-summary').textContent = state.filter === 'All topics' && !state.query ? 'Browse the complete literature investigation.' : `Showing ${state.filter === 'All topics' ? 'all categories' : state.filter}${state.query ? ` matching “${state.query}”` : ''}.`;
-  updateCategoryCounts();
+  updateCategoryCounts(matching);
   const first = Math.max(1, Math.min(state.page - 3, totalPages - 6));
   const last = Math.min(totalPages, first + 6);
   const numbers = Array.from({length:last-first+1},(_,i)=>first+i).map(page => `<button type="button" data-page="${page}" ${page===state.page?'class="current" aria-current="page"':''} aria-label="Page ${page}">${page}</button>`).join('');
@@ -123,11 +133,12 @@ document.addEventListener('click', event => { if(!$('#filter-wrap').contains(eve
 $('#filter-wrap').addEventListener('keydown', event => { if(event.key==='Escape') {$('#filter-wrap').classList.remove('open');$('#filter-button').setAttribute('aria-expanded','false');$('#filter-button').focus();} });
 $('#pagination').addEventListener('click', event => { const action=event.target.closest('button[data-page]')?.dataset.page; if(!action)return; state.page=action==='next'?state.page+1:action==='prev'?state.page-1:Number(action); render(); document.querySelector('.catalogue').scrollIntoView({behavior:'smooth'}); });
 
-const savedTheme = localStorage.getItem('astro-theme');
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('astro-theme'); } catch (_) { /* Local files may not have storage access. */ }
 if(savedTheme==='light'||savedTheme==='dark') document.body.dataset.theme=savedTheme;
 function updateThemeLabel(){const light=document.body.dataset.theme==='light';const label=`Switch to ${light?'dark':'light'} mode`;$('#theme-toggle').setAttribute('aria-label',label);$('#theme-toggle').setAttribute('title',label);}
 updateThemeLabel();
-$('#theme-toggle').addEventListener('click',()=>{document.body.dataset.theme=document.body.dataset.theme==='light'?'dark':'light';localStorage.setItem('astro-theme',document.body.dataset.theme);updateThemeLabel();});
+$('#theme-toggle').addEventListener('click',()=>{document.body.dataset.theme=document.body.dataset.theme==='light'?'dark':'light';try { localStorage.setItem('astro-theme',document.body.dataset.theme); } catch (_) { /* Keep the selected theme for this page view. */ }updateThemeLabel();});
 
 const galaxyMotion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
 if (galaxyMotion.matches) {
@@ -158,4 +169,10 @@ if (galaxyMotion.matches) {
   window.addEventListener('blur', resetSky);
 }
 
-fetch('papers.json').then(response=>{if(!response.ok)throw new Error('Could not load the article data');return response.json();}).then(papers=>{state.papers=papers;render();}).catch(error=>{$('#articles').innerHTML=`<div class="empty-results">${escapeHtml(error.message)}. Serve this folder with a local web server or GitHub Pages.</div>`;$('#result-count').textContent='Data unavailable';});
+if (Array.isArray(window.ASTRO_PAPERS)) {
+  state.papers = window.ASTRO_PAPERS;
+  render();
+} else {
+  $('#articles').innerHTML = '<div class="empty-results">Could not load the article data. Make sure papers-data.js is next to index.html.</div>';
+  $('#result-count').textContent = 'Data unavailable';
+}

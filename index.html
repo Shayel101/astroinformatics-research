@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a1424">
-  <meta name="description" content="Explore 71 astroinformatics research articles on young stellar objects, eclipsing binaries, variable stars, stellar spectroscopy, light curves, and machine learning in astronomy.">
-  <meta name="keywords" content="astroinformatics, astronomy literature review, machine learning in astronomy, deep learning in astronomy, young stellar objects, pre-main-sequence stars, T Tauri stars, eclipsing binaries, variable stars, stellar spectroscopy, light curves, TESS, Gaia, spectral energy distributions, time-domain astronomy">
+  <meta name="description" content="Explore 101 astroinformatics research articles on pre-main-sequence stars, young stellar objects, eclipsing binaries, stellar pulsations, and machine learning in astronomy.">
+  <meta name="keywords" content="astroinformatics, astronomy literature review, machine learning in astronomy, deep learning in astronomy, young stellar objects, pre-main-sequence stars, PMS stars, T Tauri stars, eclipsing binaries, stellar pulsations, delta Scuti stars, variable stars, stellar spectroscopy, light curves, TESS, Gaia, asteroseismology, spectral energy distributions, time-domain astronomy">
   <title>Research Articles in Astroinformatics</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="papers-data.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-theme="dark">
@@ -30,9 +31,9 @@
 
     <main id="top">
       <section class="hero" aria-labelledby="site-title">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> Literature investigation · 71 articles</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Literature investigation · 101 articles</div>
         <h1 id="site-title">Research Articles in <em>Astroinformatics</em></h1>
-        <p>Explore 71 studies of young stellar objects, eclipsing binaries, variable stars, spectroscopy, and light curves through their research questions, data, methods, findings, and limitations.</p>
+        <p>Explore 101 studies of pre-main-sequence stars, young stellar objects, eclipsing binaries, stellar pulsations, and light curves through their research questions, data, methods, findings, and limitations.</p>
         <div class="hero-footer"><span>From the InvestigationPMS literature tracker</span><span>Curated research notes</span></div>
       </section>
 
@@ -46,13 +47,14 @@
           <div class="filter-wrap" id="filter-wrap">
             <button id="filter-button" class="control-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu" title="Choose research category">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.3"/><circle cx="15" cy="12" r="1.3"/></svg>
-              <span id="active-filter">All topics</span><span id="active-count" class="active-count">71</span><span class="chevron" aria-hidden="true"></span>
+              <span id="active-filter">All topics</span><span id="active-count" class="active-count">101</span><span class="chevron" aria-hidden="true"></span>
             </button>
             <div id="filter-menu" class="filter-menu" role="group" aria-label="Research category filters">
-              <button type="button" data-filter="All topics" class="selected"><span>All topics</span><span class="filter-count">71</span></button>
+              <button type="button" data-filter="All topics" class="selected"><span>All topics</span><span class="filter-count">101</span></button>
               <button type="button" data-filter="Machine Learning"><span>Machine Learning</span><span class="filter-count"></span></button>
               <button type="button" data-filter="Deep Learning"><span>Deep Learning</span><span class="filter-count"></span></button>
               <button type="button" data-filter="YSO"><span>YSO</span><span class="filter-count"></span></button>
+              <button type="button" data-filter="PMS"><span>PMS</span><span class="filter-count"></span></button>
               <button type="button" data-filter="Eclipsing Binary"><span>Eclipsing Binary</span><span class="filter-count"></span></button>
               <button type="button" data-filter="Others"><span>Others</span><span class="filter-count"></span></button>
             </div>
@@ -64,7 +66,7 @@
         <nav id="pagination" class="pagination" aria-label="Article pages"></nav>
       </section>
     </main>
-    <footer class="site-footer"><span>Research Articles in Astroinformatics</span><span>Source: InvestigationPMS.xlsx · 71 literature records</span></footer>
+    <footer class="site-footer"><span>Research Articles in Astroinformatics</span><span>Source: InvestigationPMS.xlsx · 101 literature records</span></footer>
   </div>
 </body>
 </html>
